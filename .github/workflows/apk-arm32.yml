@@ -19,6 +19,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Keep the same signing key between builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: arm32-debug-keystore
+
       - name: Prepare source
         run: |
           git clone https://github.com/NextBep/BepInEx.Android.Launcher app-src
@@ -26,6 +32,9 @@ jobs:
           git checkout 414c9de
           git apply ../me/bepinex-android-arm32.patch
           bash prepare-arm32.sh
+          sed -i 's/applicationId = "com.bepinex.android"/&\n        applicationIdSuffix = ".arm32"/' app/build.gradle.kts
+          sed -i 's/>BepInEx Launcher</>BepInEx 32-bit</' app/src/main/res/values/strings.xml
+          grep -q 'applicationIdSuffix' app/build.gradle.kts
           curl -sSfL -o app/src/main/jniLibs/armeabi-v7a/libdobby.so \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/arm32-dobby/libdobby.so"
 
