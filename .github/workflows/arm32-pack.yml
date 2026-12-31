@@ -47,3 +47,18 @@ jobs:
             runtime/artifacts/bin/coreclr/android.arm.Release/
             runtime/artifacts/bin/runtime/*android*arm*/
             runtime/artifacts/bin/native/*android*arm*/
+
+      - name: Collect only what the app needs
+        working-directory: runtime/artifacts/bin
+        run: |
+          mkdir -p ~/pack/native ~/pack/managed
+          find coreclr/android.arm.Release native/*android*arm* -maxdepth 1 -name '*.so' -exec cp -v {} ~/pack/native/ \;
+          find runtime/*android*arm* -maxdepth 1 -name '*.dll' -exec cp {} ~/pack/managed/ \;
+          cp -v coreclr/android.arm.Release/System.Private.CoreLib.dll ~/pack/managed/
+          du -sh ~/pack
+
+      - name: Upload small pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm32-pack
+          path: ~/pack
