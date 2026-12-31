@@ -31,9 +31,18 @@ index 690a385..4f56e9b 100644
          log_format(LogLevel::ERROR, TAG, "Target 0x{:x} too far from trampoline space 0x{:x}!",
                     target_ptr, tramp_ptr);
 diff --git a/app/src/main/cpp/nextbep/src/hooking/safehook.cpp b/app/src/main/cpp/nextbep/src/hooking/safehook.cpp
-index 1ad339b..6396375 100644
+index 1ad339b..b80772c 100644
 --- a/app/src/main/cpp/nextbep/src/hooking/safehook.cpp
 +++ b/app/src/main/cpp/nextbep/src/hooking/safehook.cpp
+@@ -118,7 +118,7 @@ void *dobby_hook(void *target, void *hook, bool use_near_branch = false)
+     {
+         void *offset = reinterpret_cast<void *>(
+                 reinterpret_cast<uint64_t>(target) -
+-                reinterpret_cast<uint64_t>(library_base)
++                static_cast<uint64_t>(reinterpret_cast<uintptr_t>(library_base))
+         );
+         log_format(LogLevel::ERROR, TAG, "Failed to hook target at target 0x{:X} & offset 0x{:X}, error {}",
+                    reinterpret_cast<uintptr_t>(target), reinterpret_cast<uintptr_t>(offset), error);
 @@ -140,6 +140,11 @@ void *dobby_hook(void *target, void *hook, bool use_near_branch = false)
  // can read it properly.
  void *bridge_hook(void *target_function, void *hook_function)
@@ -46,6 +55,15 @@ index 1ad339b..6396375 100644
      if (!target_function || !hook_function)
      {
          log_format(LogLevel::ERROR, TAG, "Invalid parameters for bridge hook! Target: 0x{:X} Hook: 0x{:X}",
+@@ -289,7 +294,7 @@ void *safehook_create_hook(void *target_function, void *hook_function, bool use_
+ 
+         log_format(LogLevel::DEBUG, TAG, "Trampoline offset from library base: 0x{:X}",
+                           reinterpret_cast<uint64_t>(trampoline) -
+-                          reinterpret_cast<uint64_t>(library_base));
++                          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(library_base)));
+ 
+         bool success = emit_absolute_jump(trampoline, actual_hook);
+         if (!success)
 @@ -314,7 +319,7 @@ void *safehook_create_hook(void *target_function, void *hook_function, bool use_
  #if defined(__aarch64__)
      bool near = distance < (1ULL << 27);
@@ -55,8 +73,17 @@ index 1ad339b..6396375 100644
  #endif
      return dobby_hook(target_function, actual_hook, near);
  }
+@@ -337,7 +342,7 @@ bool safehook_destroy_hook_checked(void *target)
+ 
+     void *offset = reinterpret_cast<void *>(
+             reinterpret_cast<uint64_t>(target) -
+-            reinterpret_cast<uint64_t>(library_base)
++            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(library_base))
+     );
+ 
+     if (DobbyDestroy(target) != 0)
 diff --git a/app/src/main/cpp/nextbep/src/utilities/asm.cpp b/app/src/main/cpp/nextbep/src/utilities/asm.cpp
-index e6f6d2c..6cc4598 100644
+index e6f6d2c..64a72be 100644
 --- a/app/src/main/cpp/nextbep/src/utilities/asm.cpp
 +++ b/app/src/main/cpp/nextbep/src/utilities/asm.cpp
 @@ -138,6 +138,33 @@ bool is_small_function(void *address, int max_instr)
@@ -101,8 +128,12 @@ index e6f6d2c..6cc4598 100644
      uint32_t instruction = *(uint32_t *)addr;
  
      // Check for unconditional B (0b1010) or BL (0b1011) in bits 27-24
-@@ -220,6 +248,11 @@ bool is_trap_or_exit(uint32_t instr) {
- bool is_small_function(void* address, int max_instr = 4) {
+@@ -217,9 +245,14 @@ bool is_trap_or_exit(uint32_t instr) {
+     return (instr & 0xFF000000) == 0xEF000000;
+ }
+ 
+-bool is_small_function(void* address, int max_instr = 4) {
++bool is_small_function(void* address, int max_instr) {
      if (address == nullptr || max_instr <= 0) return false;
  
 +    const auto addr = reinterpret_cast<uintptr_t>(address);
