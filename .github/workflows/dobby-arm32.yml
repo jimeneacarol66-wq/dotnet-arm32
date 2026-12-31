@@ -1,0 +1,32 @@
+name: Build Dobby (armeabi-v7a)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Clone Dobby at the commit the app's copy reports
+        run: |
+          git clone https://github.com/jmpews/Dobby dobby
+          git -C dobby checkout b0176de
+
+      - name: Build
+        run: |
+          cmake -S dobby -B out \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=armeabi-v7a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build out --target dobby -j"$(nproc)"
+          file out/libdobby.so
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create arm32-dobby out/libdobby.so -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Dobby armeabi-v7a" --notes "Built from jmpews/Dobby b0176de"
