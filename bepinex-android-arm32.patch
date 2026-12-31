@@ -12,6 +12,32 @@ index 1aca395..aeb1aeb 100644
          }
  
          externalNativeBuild {
+diff --git a/app/src/main/cpp/main/main.cpp b/app/src/main/cpp/main/main.cpp
+index bdaa794..fb3d772 100644
+--- a/app/src/main/cpp/main/main.cpp
++++ b/app/src/main/cpp/main/main.cpp
+@@ -76,14 +76,21 @@ static bool preload_sibling_library(const char *libraryFileName)
+ static bool preload_dotnet_runtime_libraries()
+ {
+     const char *required[] = {
++#if !defined(__arm__)
+             "libcrypto.so",
+             "libssl.so",
++#endif
+             "libcoreclr.so",
+             "libclrjit.so",
+             "libSystem.Native.so",
+             "libSystem.Globalization.Native.so",
+             "libSystem.IO.Compression.Native.so",
++#if defined(__arm__)
++            // the 32-bit runtime uses Android's crypto, not OpenSSL
++            "libSystem.Security.Cryptography.Native.Android.so"
++#else
+             "libSystem.Security.Cryptography.Native.OpenSsl.so"
++#endif
+     };
+ 
+     for (const char *libraryName : required) {
 diff --git a/app/src/main/cpp/nextbep/src/hooking/allocator.cpp b/app/src/main/cpp/nextbep/src/hooking/allocator.cpp
 index 690a385..4f56e9b 100644
 --- a/app/src/main/cpp/nextbep/src/hooking/allocator.cpp
