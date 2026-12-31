@@ -24,6 +24,8 @@ jobs:
         working-directory: runtime
         run: |
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          sed -i 's/ANDROID_API_LEVEL=21/ANDROID_API_LEVEL=28/' eng/native/build-commons.sh
+          sed -i 's/<AndroidApiLevelMin>21</<AndroidApiLevelMin>28</' Directory.Build.props
           echo "NDK: $ANDROID_NDK_ROOT"
           set -o pipefail
           ./build.sh clr+libs -os android -arch arm -c Release 2>&1 | tee ../build.log
