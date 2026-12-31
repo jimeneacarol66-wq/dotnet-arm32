@@ -42,6 +42,19 @@ jobs:
           curl -sSfL -o app/src/main/jniLibs/armeabi-v7a/libdobby.so \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/arm32-dobby/libdobby.so"
 
+      - name: Build Capstone (Cpp2IL needs it on 32-bit ARM)
+        run: |
+          git clone --depth 1 -b 4.0.2 https://github.com/capstone-engine/capstone
+          cmake -S capstone -B cs-out \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=armeabi-v7a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCAPSTONE_BUILD_TESTS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build cs-out --target capstone-shared -j"$(nproc)"
+          cp cs-out/libcapstone.so app-src/app/src/main/jniLibs/armeabi-v7a/
+
       - name: Build APK
         working-directory: app-src
         run: bash gradlew assembleDebug -Pabi=armeabi-v7a --stacktrace
