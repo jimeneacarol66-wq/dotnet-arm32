@@ -438,7 +438,7 @@ index 0000000..bd9bd50
 +set -euo pipefail
 +tmp=$(mktemp -d)
 +trap 'rm -rf "$tmp"' EXIT
-+curl -sSfL -o "$tmp/pack.zip" https://github.com/jimeneacarol66-wq/dotnet-arm32/releases/download/arm32-v1/arm32-pack.zip
++curl -sSfL -o "$tmp/pack.zip" https://github.com/jimeneacarol66-wq/dotnet-arm32/releases/download/arm32-v2/arm32-pack.zip
 +unzip -q "$tmp/pack.zip" -d "$tmp/pack"
 +
 +libs=app/src/main/jniLibs/armeabi-v7a

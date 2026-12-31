@@ -16,10 +16,11 @@ jobs:
     steps:
       - name: Reuse the pack from the finished build
         run: |
-          gh run download 52964245903 -n arm32-pack -D pack
+          run=$(gh run list --workflow arm32-pack.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$run" -n arm32-pack -D pack
           cd pack
           zip -r ../arm32-pack.zip .
           unzip -tq ../arm32-pack.zip
 
       - name: Create release
-        run: gh release create arm32-v1 arm32-pack.zip --target "$GITHUB_SHA" --title "arm32 pack" --notes ".NET runtime built for android-arm"
+        run: gh release create arm32-v2 arm32-pack.zip --target "$GITHUB_SHA" --title "arm32 pack" --notes ".NET runtime built for android-arm"
