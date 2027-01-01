@@ -32,6 +32,7 @@ void Wrap(string name, bool isLookup)
         il.Emit(OpCodes.Ldarg, p);
         if (!isLookup && p.ParameterType.FullName == "System.IntPtr") { il.Emit(OpCodes.Ldstr, p.Name); il.Emit(OpCodes.Call, Log("Arg")); }
     }
+    if (name == "il2cpp_runtime_invoke") { il.Emit(OpCodes.Ldarg, wrapper.Parameters[2]); il.Emit(OpCodes.Call, Log("Params")); }
     il.Emit(OpCodes.Call, inner);
     if (isLookup)
     {

@@ -35,6 +35,22 @@ namespace Arm32Xref
             return value;
         }
 
+        private static int invokes;
+
+        // first argument of runtime_invoke, and who is asking
+        public static void Params(IntPtr param)
+        {
+            if (invokes++ >= 20) return;
+            if (param != IntPtr.Zero)
+            {
+                IntPtr slot = System.Runtime.InteropServices.Marshal.ReadIntPtr(param);
+                Write($"    params = 0x{(uint)param.ToInt64():x8} params[0] = 0x{(uint)slot.ToInt64():x8}");
+                if ((uint)slot.ToInt64() > 0xffff)
+                    Write($"    *params[0] = 0x{(uint)System.Runtime.InteropServices.Marshal.ReadInt32(slot):x8}");
+            }
+            Write("CALLED from:\n" + Environment.StackTrace);
+        }
+
         public static IntPtr Ret(IntPtr value, string function)
         {
             Write($"< {function} = 0x{(uint)value.ToInt64():x8}");
