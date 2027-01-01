@@ -48,7 +48,8 @@ jobs:
           cp ../me/BepInEx.Unity.IL2CPP.dll ../patched/core/
           # 32-bit ARM jump reader for Il2CppInterop (source in arm32-xref/)
           cp ../me/Il2CppInterop.Common.dll ../me/Arm32Xref.dll ../patched/core/
-          (cd ../patched && zip "$GITHUB_WORKSPACE/app-src/app/src/main/assets/BepInEx.Android.zip" core/BepInEx.Unity.IL2CPP.dll core/Il2CppInterop.Common.dll core/Arm32Xref.dll)
+          cp ../me/Il2CppInterop.Runtime.dll ../patched/core/
+          (cd ../patched && zip "$GITHUB_WORKSPACE/app-src/app/src/main/assets/BepInEx.Android.zip" core/BepInEx.Unity.IL2CPP.dll core/Il2CppInterop.Common.dll core/Arm32Xref.dll core/Il2CppInterop.Runtime.dll)
           sed -i 's/applicationId = "com.bepinex.android"/&\n        applicationIdSuffix = ".arm32"/' app/build.gradle.kts
           sed -i 's/>BepInEx Launcher</>BepInEx 32-bit</' app/src/main/res/values/strings.xml
           grep -q 'applicationIdSuffix' app/build.gradle.kts
