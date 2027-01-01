@@ -34,6 +34,8 @@ jobs:
           bash prepare-arm32.sh
           sed -i 's/"libclrjit.so",/&\n            "libcapstone.so",/' app/src/main/cpp/main/main.cpp
           grep -q '"libcapstone.so"' app/src/main/cpp/main/main.cpp
+          sed -i '/^static void \*resolve_or_load_nextbep_handle()/,/^{/ s/^{/{\n    preload_sibling_library("libcapstone.so");/' app/src/main/cpp/main/main.cpp
+          grep -q 'preload_sibling_library("libcapstone.so");' app/src/main/cpp/main/main.cpp
           # Register the 32-bit ARM handler for Cpp2IL
           mkdir -p ../patched/core
           cp ../me/BepInEx.Unity.IL2CPP.dll ../patched/core/
@@ -68,4 +70,4 @@ jobs:
           cp app-src/app/build/outputs/apk/debug/*.apk launcher-arm32.apk
           gh release create "apk-$GITHUB_RUN_NUMBER" launcher-arm32.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Launcher arm32 test $GITHUB_RUN_NUMBER" --notes "Untested debug build"
 
-# refer to the two main.cpp lines under "Prepare source": they preload libcapstone.so and fail the build if that edit is missing
+# refer to the two main.cpp lines under "Prepare source": they preload libcapstone.so on every launch, even when libnextbep.so is already loaded
