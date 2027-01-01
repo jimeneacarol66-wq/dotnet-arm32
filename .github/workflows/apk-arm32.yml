@@ -32,6 +32,13 @@ jobs:
           git checkout 414c9de
           git apply ../me/bepinex-android-arm32.patch
           bash prepare-arm32.sh
+          F=app/src/main/cpp/nextbep/src/hooking/il2cpp.cpp
+          sed -i '/(dobby_dummy_func_t \*)&fun_il2cpp_init);/a\    { const uint32_t *w = reinterpret_cast<const uint32_t *>(reinterpret_cast<uintptr_t>(p_il2cpp_init) \& ~1u); __android_log_print(ANDROID_LOG_ERROR, "HookDbg", "result=%d target=%p hook=%p orig=%p w0=%08x w1=%08x", result, reinterpret_cast<void *>(p_il2cpp_init), reinterpret_cast<void *>(init_hook), reinterpret_cast<void *>(fun_il2cpp_init), w[0], w[1]); }' $F
+          sed -i '1i #include <android/log.h>' $F
+          grep -q HookDbg $F
+          sed -i 's/android:label="BepInEx Launcher"/android:label="debugArm32"/' app/src/main/AndroidManifest.xml
+          sed -i 's|\(<string name="app_name">\)[^<]*|\1debugArm32|' app/src/main/res/values*/strings.xml
+          grep -q 'android:label="debugArm32"' app/src/main/AndroidManifest.xml
           sed -i 's/"libclrjit.so",/&\n            "libcapstone.so",/' app/src/main/cpp/main/main.cpp
           grep -q '"libcapstone.so"' app/src/main/cpp/main/main.cpp
           sed -i '/^static void \*resolve_or_load_nextbep_handle()/,/^{/ s/^{/{\n    preload_sibling_library("libcapstone.so");/' app/src/main/cpp/main/main.cpp
@@ -71,3 +78,4 @@ jobs:
           gh release create "apk-$GITHUB_RUN_NUMBER" launcher-arm32.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Launcher arm32 test $GITHUB_RUN_NUMBER" --notes "Untested debug build"
 
 # refer to the two main.cpp lines under "Prepare source": they preload libcapstone.so on every launch, even when libnextbep.so is already loaded
+# refer to the HookDbg lines under "Prepare source": temporary logging of what the il2cpp_init hook writes
