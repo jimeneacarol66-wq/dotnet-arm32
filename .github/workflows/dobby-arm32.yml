@@ -14,6 +14,9 @@ jobs:
         run: |
           git clone https://github.com/jmpews/Dobby dobby
           git -C dobby checkout b0176de
+          # thumb_mode is never initialised, so ARM targets can get Thumb code written over them
+          sed -i 's/bool thumb_mode;/bool thumb_mode = false;/' dobby/source/InterceptEntry.h
+          grep -q 'bool thumb_mode = false;' dobby/source/InterceptEntry.h
 
       - name: Build
         run: |
@@ -29,4 +32,6 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create arm32-dobby out/libdobby.so -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Dobby armeabi-v7a" --notes "Built from jmpews/Dobby b0176de"
+        run: |
+          gh release delete arm32-dobby -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create arm32-dobby out/libdobby.so -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Dobby armeabi-v7a" --notes "Built from jmpews/Dobby b0176de"
