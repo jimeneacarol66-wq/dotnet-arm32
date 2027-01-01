@@ -53,6 +53,30 @@ jobs:
           curl -sSfL -o app/src/main/jniLibs/armeabi-v7a/libdobby.so \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/arm32-dobby/libdobby.so"
 
+      - name: Start the crypto library in the namespace .NET uses
+        working-directory: app-src
+        run: |
+          python3 - <<'EOF'
+          p = 'app/src/main/cpp/main/main.cpp'
+          s = open(p).read()
+          mark = '    // Optional diagnostics/profiling helpers used by some runtimes.'
+          assert mark in s
+          add = """#if defined(__arm__)
+              // libmain's namespace gets its own copy, which needs its own JNI_OnLoad
+              const std::string cryptoPath = build_sibling_library_path("libSystem.Security.Cryptography.Native.Android.so");
+              void *crypto = dlopen(cryptoPath.c_str(), RTLD_NOW);
+              auto cryptoOnLoad = crypto ? reinterpret_cast<JNI_OnLoad_t>(dlsym(crypto, "JNI_OnLoad")) : nullptr;
+              if (!cryptoOnLoad || !g_vm || cryptoOnLoad(g_vm, nullptr) < JNI_VERSION_1_6) {
+                  LOGE("crypto JNI_OnLoad failed")
+                  return false;
+              }
+              LOGI("crypto JNI_OnLoad done")
+          #endif
+
+          """
+          open(p, 'w').write(s.replace(mark, add + mark))
+          EOF
+
       - name: Build Capstone (Cpp2IL needs it on 32-bit ARM)
         run: |
           git clone --depth 1 -b 4.0.2 https://github.com/capstone-engine/capstone
