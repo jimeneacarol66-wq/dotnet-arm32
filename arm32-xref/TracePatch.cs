@@ -12,31 +12,38 @@ var module = ModuleDefinition.ReadModule(args[0], new ReaderParameters { Assembl
 var trace = ModuleDefinition.ReadModule(args[1]).GetType("Arm32Xref.Trace");
 var il2cpp = module.GetType("Il2CppInterop.Runtime.IL2CPP");
 
-Wrap("il2cpp_class_get_type", "ClassArg", before: true);
-Wrap("GetIl2CppClass", "ClassResult", before: false);
+foreach (var n in il2cpp.Methods.Where(m => m.IsPInvokeImpl && m.Name.StartsWith("il2cpp_")).Select(m => m.Name).ToList())
+    Wrap(n, false);
+Wrap("GetIl2CppClass", true);
 module.Write(args[2]);
+Console.WriteLine("methods now: " + il2cpp.Methods.Count(m => m.Name.EndsWith("_inner")));
 
-void Wrap(string name, string hook, bool before)
+void Wrap(string name, bool isLookup)
 {
     var inner = il2cpp.Methods.Single(m => m.Name == name);
     var wrapper = new MethodDefinition(name, inner.Attributes & ~MethodAttributes.PInvokeImpl, inner.ReturnType);
     foreach (var p in inner.Parameters) wrapper.Parameters.Add(new ParameterDefinition(p.Name, p.Attributes, p.ParameterType));
     inner.Name = name + "_inner";
     var il = wrapper.Body.GetILProcessor();
-    var log = module.ImportReference(trace.Methods.Single(m => m.Name == hook));
-    foreach (var p in wrapper.Parameters) { il.Emit(OpCodes.Ldarg, p); if (before) il.Emit(OpCodes.Call, log); }
+    MethodReference Log(string hook) => module.ImportReference(trace.Methods.Single(m => m.Name == hook));
+    if (!isLookup) { il.Emit(OpCodes.Ldstr, name); il.Emit(OpCodes.Call, Log("Call")); }
+    foreach (var p in wrapper.Parameters)
+    {
+        il.Emit(OpCodes.Ldarg, p);
+        if (!isLookup && p.ParameterType.FullName == "System.IntPtr") { il.Emit(OpCodes.Ldstr, p.Name); il.Emit(OpCodes.Call, Log("Arg")); }
+    }
     il.Emit(OpCodes.Call, inner);
-    if (!before)
+    if (isLookup)
     {
         il.Emit(OpCodes.Ldarg, wrapper.Parameters[1]);
         il.Emit(OpCodes.Ldarg, wrapper.Parameters[2]);
-        il.Emit(OpCodes.Call, log);
+        il.Emit(OpCodes.Call, Log("ClassResult"));
     }
+    else if (inner.ReturnType.FullName == "System.IntPtr") { il.Emit(OpCodes.Ldstr, name); il.Emit(OpCodes.Call, Log("Ret")); }
     il.Emit(OpCodes.Ret);
     // point calls inside this assembly at the wrapper too
-    foreach (var body in module.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody).Select(m => m.Body))
+    foreach (var body in module.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody && m != wrapper).Select(m => m.Body))
         foreach (var i in body.Instructions)
             if (ReferenceEquals(i.Operand, inner)) i.Operand = wrapper;
     il2cpp.Methods.Add(wrapper);
-    Console.WriteLine("wrapped " + name);
 }
