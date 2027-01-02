@@ -15,6 +15,19 @@ var il2cpp = module.GetType("Il2CppInterop.Runtime.IL2CPP");
 foreach (var n in il2cpp.Methods.Where(m => m.IsPInvokeImpl && m.Name.StartsWith("il2cpp_")).Select(m => m.Name).ToList())
     Wrap(n, false);
 Wrap("GetIl2CppClass", true);
+var hook = module.GetTypes().Single(t => t.Name == "Class_FromIl2CppType_Hook").Methods.Single(m => m.Name == "Hook");
+var hil = hook.Body.GetILProcessor();
+var fromType = module.ImportReference(trace.Methods.Single(m => m.Name == "FromType"));
+var rets = hook.Body.Instructions.Where(i => i.OpCode == OpCodes.Ret).ToList();
+foreach (var ret in rets)
+{
+    // turn the ret itself into the first new instruction so that branches to it still log
+    ret.OpCode = OpCodes.Ldarg; ret.Operand = hook.Parameters[0];
+    var call = hil.Create(OpCodes.Call, fromType);
+    hil.InsertAfter(ret, call);
+    hil.InsertAfter(call, hil.Create(OpCodes.Ret));
+}
+Console.WriteLine("hook returns logged: " + rets.Count);
 module.Write(args[2]);
 Console.WriteLine("methods now: " + il2cpp.Methods.Count(m => m.Name.EndsWith("_inner")));
 

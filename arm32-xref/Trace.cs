@@ -49,6 +49,39 @@ namespace Arm32Xref
                     Write($"    *params[0] = 0x{(uint)System.Runtime.InteropServices.Marshal.ReadInt32(slot):x8}");
             }
             Write("CALLED from:\n" + Environment.StackTrace);
+            if (param != IntPtr.Zero && Environment.StackTrace.Contains("internal_from_handle")) Probe(System.Runtime.InteropServices.Marshal.ReadIntPtr(System.Runtime.InteropServices.Marshal.ReadIntPtr(param)));
+        }
+
+        [System.Runtime.InteropServices.DllImport("libil2cpp.so")]
+        private static extern IntPtr il2cpp_class_from_type(IntPtr type);
+
+        private static int lookups;
+
+        private static string Describe(IntPtr type)
+        {
+            uint data = unchecked((uint)System.Runtime.InteropServices.Marshal.ReadInt32(type));
+            uint bits = unchecked((uint)System.Runtime.InteropServices.Marshal.ReadInt32(type, 4));
+            return $"type 0x{(uint)type.ToInt64():x8} data=0x{data:x8} kind=0x{(bits >> 16) & 0xff:x2}";
+        }
+
+        // If the value looks like a pointer to a Type, show it and ask the game for its class
+        private static void Probe(IntPtr type)
+        {
+            if (invokes > 1 || (uint)type.ToInt64() <= 0xffff) return;
+            try
+            {
+                Write("PROBE " + Describe(type));
+                Write($"PROBE class_from_type = 0x{(uint)il2cpp_class_from_type(type).ToInt64():x8}");
+            }
+            catch (Exception e) { Write("PROBE failed: " + e.Message); }
+        }
+
+        // result of Il2CppInterop's Class::FromIl2CppType hook: the first few calls, and every injected type
+        public static IntPtr FromType(IntPtr result, IntPtr type)
+        {
+            bool injected = System.Runtime.InteropServices.Marshal.ReadInt32(type) is < 0 and > -0x10000;
+            if (lookups++ < 3 || injected) Write($"HOOK {Describe(type)} -> 0x{(uint)result.ToInt64():x8}");
+            return result;
         }
 
         public static IntPtr Ret(IntPtr value, string function)
