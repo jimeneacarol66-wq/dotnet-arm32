@@ -17,6 +17,14 @@ foreach (var n in il2cpp.Methods.Where(m => m.IsPInvokeImpl && m.Name.StartsWith
 Wrap("GetIl2CppClass", true);
 var hook = module.GetTypes().Single(t => t.Name == "Class_FromIl2CppType_Hook").Methods.Single(m => m.Name == "Hook");
 var hil = hook.Body.GetILProcessor();
+// Fix: on 32-bit, real pointers can be negative, so "negative data" does not mean "injected token".
+// When the lookup misses, go on to the game's own function instead of returning null.
+var code = hook.Body.Instructions;
+var pop = code.Single(i => i.OpCode == OpCodes.Pop && i.Previous.Operand is MethodReference r && r.Name == "TryGetValue");
+var fallback = pop.Next.Next.Next; // ldloc, ret, then the original call
+if (pop.Next.Next.OpCode != OpCodes.Ret || fallback.OpCode != OpCodes.Ldarg_0) throw new Exception("unexpected hook body");
+pop.OpCode = OpCodes.Brfalse;
+pop.Operand = fallback;
 var fromType = module.ImportReference(trace.Methods.Single(m => m.Name == "FromType"));
 var rets = hook.Body.Instructions.Where(i => i.OpCode == OpCodes.Ret).ToList();
 foreach (var ret in rets)
