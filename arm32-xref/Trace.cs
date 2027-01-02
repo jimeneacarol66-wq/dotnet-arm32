@@ -17,7 +17,14 @@ namespace Arm32Xref
             {
                 lock (Gate)
                 {
-                    if (lines++ > 200000) return;
+                    // keep the newest lines: at the limit the file moves to .prev and a new one starts
+                    if (lines++ >= 100000 && writer != null)
+                    {
+                        writer.Dispose();
+                        writer = null;
+                        File.Move(Path, Path.Replace(".txt", ".prev.txt"), true);
+                        lines = 1;
+                    }
                     writer ??= new StreamWriter(Path, false) { AutoFlush = true };
                     writer.WriteLine($"{DateTime.Now:HH:mm:ss.fff} t{Environment.CurrentManagedThreadId} {line}");
                 }
