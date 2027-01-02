@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MonoMod.Core" HintPath="/home/claude/work/zz/core/MonoMod.Core.dll" />
+    <Reference Include="MonoMod.Utils" HintPath="/home/claude/work/zz/core/MonoMod.Utils.dll" />
+  </ItemGroup>
+</Project>
