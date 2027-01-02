@@ -1,6 +1,7 @@
 // 32-bit ARM support that MonoMod.Core lacks. MonoMod.Core.dll is patched to call into this.
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -119,7 +120,10 @@ namespace Arm32Harmony
 
         public ArchitectureKind Target => ArchitectureKind.Arm;
         public ArchitectureFeature Features => ArchitectureFeature.None;
-        public BytePatternCollection KnownMethodThunks { get; } = new BytePatternCollection();
+        // MonoMod will not build an empty collection. This lists one stub; Arm32.GetNativeMethodBody does the real walk.
+        public BytePatternCollection KnownMethodThunks { get; } = new BytePatternCollection(new BytePattern(
+            new AddressMeaning(AddressKind.Abs32), true,
+            0xDF, 0xF8, 0xFC, 0xCF, 0xDF, 0xF8, 0xFC, 0xFF));
         public IAltEntryFactory AltEntryFactory { get; } = new NoAltEntry();
 
         private sealed class NoAltEntry : IAltEntryFactory
@@ -203,10 +207,18 @@ namespace Arm32Harmony
 
         public ReadOnlyMemory<IAllocatedMemory> CreateNativeVtableProxyStubs(IntPtr vtableBase, int vtableSize)
         {
-            var memory = Emit(VtableStubs(vtableSize));
-            for (int i = 0; i < vtableSize; i++)
-                Marshal.WriteIntPtr(vtableBase, i * 4, memory.BaseAddress + i * 12);
-            return new[] { memory };
+            byte[] code = VtableStubs(vtableSize);
+            int perBlock = system.MemoryAllocator.MaxSize / 12; // an allocation cannot exceed a page
+            var blocks = new List<IAllocatedMemory>();
+            for (int first = 0; first < vtableSize; first += perBlock)
+            {
+                int count = Math.Min(perBlock, vtableSize - first);
+                var memory = Emit(code.AsSpan(first * 12, count * 12));
+                blocks.Add(memory);
+                for (int i = 0; i < count; i++)
+                    Marshal.WriteIntPtr(vtableBase, (first + i) * IntPtr.Size, memory.BaseAddress + i * 12);
+            }
+            return blocks.ToArray();
         }
 
         // r12 = argument, then jump to target
